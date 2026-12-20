@@ -83,3 +83,15 @@ test('walks the native skills folders, including .agents/skills/', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('discovers OpenCode project skills while respecting exclusions and hidden folders', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-discover-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['.opencode', '.private']) {
+    const dir = path.join(root, name, 'skills', 'triage');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: triage\ndescription: Analyze logs\n---\nRead logs.\n');
+  }
+  assert.deepEqual(discover(root).map(a => a.key), ['skill:triage']);
+  assert.deepEqual(discover(root, { exclude: ['.opencode/**'] }), []);
+});
