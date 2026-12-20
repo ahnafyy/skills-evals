@@ -37,7 +37,7 @@ Open any repo and ask your agent: *"set up skills-evals in this repo"*. To commi
 
 | Format | Files | Routing |
 | --- | --- | --- |
-| Skills (Claude & Copilot) | `**/SKILL.md` | description |
+| Skills (Claude, Copilot & OpenCode) | `**/SKILL.md` | description |
 | Copilot instructions | `.github/copilot-instructions.md`, `**/*.instructions.md`, `AGENTS.md` | always / `applyTo` globs |
 | Copilot custom agents | `**/*.agent.md`, `.github/agents/*.md` | description |
 | Claude custom agents | `.claude/agents/*.md` | description |
