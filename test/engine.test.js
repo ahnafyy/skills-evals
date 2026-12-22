@@ -84,3 +84,23 @@ test('pools are independent: same-vocabulary artifacts in different kinds do not
   const result = runTriggerEvals({ artifacts, cases: [], config });
   assert.deepEqual(result.collisions, []);
 });
+
+test('a negative owner must beat the target on score, independent of catalog order', () => {
+  const config = loadConfig(ROOT);
+  const artifacts = ['alpha', 'bravo'].map((name) => ({
+    name, key: 'skill:' + name, kind: 'skill', description: 'release notes',
+    routing: { mode: 'description' },
+  }));
+  const check = (pool, prompt) => runTriggerEvals({
+    artifacts: pool, config,
+    cases: [{ file: 'bravo.json', data: {
+      artifact: 'bravo', trigger: { negative: [{ prompt, owner: 'alpha' }] },
+    } }],
+  });
+  for (const pool of [artifacts, [...artifacts].reverse()]) {
+    const tie = check(pool, 'release notes');
+    assert.equal(tie.triggers[0].passed, false);
+    assert.ok(tie.findings.some((f) => f.code === 'trigger/owner-outranked'));
+    assert.equal(check(pool, 'alpha release notes').triggers[0].passed, true);
+  }
+});
