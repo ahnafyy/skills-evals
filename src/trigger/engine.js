@@ -196,10 +196,11 @@ function runTriggerEvals({ artifacts, cases, config }) {
           ok = false;
         } else {
           const selfIdx = ranking.findIndex((r) => r.key === a.key);
-          if (ranking[ownerIdx].score === 0 || ownerIdx > selfIdx) {
+          // A stable sort can put the owner first even when both scores are equal.
+          if (selfIdx < 0 || ranking[ownerIdx].score <= ranking[selfIdx].score) {
             findings.push({
               level: 'error', code: 'trigger/owner-outranked', artifact: a.key,
-              message: `${a.name}: declared owner ${t.owner} does not outrank it for negative prompt\n       "${t.prompt}" (owner #${ownerIdx + 1} @ ${ranking[ownerIdx].score.toFixed(2)}, self #${selfIdx + 1})`,
+              message: `${a.name}: declared owner ${t.owner} does not outrank it for negative prompt\n       "${t.prompt}" (owner #${ownerIdx + 1} @ ${ranking[ownerIdx].score.toFixed(2)}, self #${selfIdx + 1} @ ${ranking[selfIdx]?.score.toFixed(2) ?? 'n/a'})`,
             });
             ok = false;
           }
