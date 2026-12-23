@@ -5,11 +5,36 @@
  *
  * Supports the subset of YAML actually used by agent artifacts: scalar
  * values, quoted strings, booleans, inline arrays ([a, b]), and simple
- * block lists. Deliberately not a general YAML parser — zero dependencies.
+ * block lists, and auto-indented literal/folded block scalars. Deliberately not a general YAML parser — zero dependencies.
  */
 
 function unquote(v) {
   return v.replace(/^['"]|['"]$/g, '');
+}
+
+function blockScalar(lines, marker) {
+  const first = lines.find((line) => line.trim());
+  if (!first) return marker.endsWith('+') ? '\n'.repeat(lines.length) : '';
+  const indent = first.search(/\S/);
+  let text = '';
+  let previous = '';
+  let blanks = 0;
+  for (const line of lines) {
+    if (!line.trim()) {
+      blanks++;
+      continue;
+    }
+    const next = line.slice(indent);
+    const fold = marker[0] === '>' && previous && !previous.startsWith(' ') && !next.startsWith(' ');
+    text += '\n'.repeat(blanks);
+    if (previous && !fold) text += '\n';
+    if (fold && !blanks) text += ' ';
+    text += next;
+    previous = next;
+    blanks = 0;
+  }
+  if (marker.endsWith('-')) return text;
+  return text + '\n'.repeat(marker.endsWith('+') ? blanks + 1 : 1);
 }
 
 /**
@@ -25,7 +50,9 @@ function parseFrontmatter(content) {
   const data = {};
   let currentKey = null;
 
-  for (const line of m[1].split(/\r?\n/)) {
+  const lines = m[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (!line.trim() || line.trim().startsWith('#')) continue;
 
     // Block list item under the current key: "  - value"
@@ -43,7 +70,14 @@ function parseFrontmatter(content) {
     let value = line.slice(idx + 1).trim();
     currentKey = key;
 
-    if (value === '') {
+    const block = value.match(/^([>|][+-]?)(?:\s+#.*)?$/);
+    if (block) {
+      const indent = line.search(/\S/);
+      const start = i + 1;
+      while (i + 1 < lines.length && (!lines[i + 1].trim() || lines[i + 1].search(/\S/) > indent)) i++;
+      data[key] = blockScalar(lines.slice(start, i + 1), block[1]);
+      currentKey = null;
+    } else if (value === '') {
       data[key] = ''; // may be filled in by a following block list
     } else if (value.startsWith('[') && value.endsWith(']')) {
       data[key] = value
